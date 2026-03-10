@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title> Admin Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-primary: #f8f9fa;
+            --bg-secondary: #ffffff;
+            --text-primary: #333;
+            --text-secondary: #666;
+            --accent: #007bff;
+            --sidebar-width: 250px;
+        }
+        [data-theme="dark"] {
+            --bg-primary: #1a1a1a;
+            --bg-secondary: #2d2d2d;
+            --text-primary: #fff;
+            --text-secondary: #ccc;
+            --accent: #4dabf7;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { background: linear-gradient(135deg, var(--bg-primary) 0%, #e9ecef 100%); color: var(--text-primary); transition: all 0.3s; min-height: 100vh; }
+        .hidden { display: none !important; }
+        .login-container { 
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0; 
+            display: flex; align-items: center; justify-content: center; 
+            background: linear-gradient(135deg, rgba(0,123,255,0.1) 0%, rgba(0,0,0,0.05) 100%);
+            z-index: 1000; 
+        }
+        .login-box { 
+            background: var(--bg-secondary); 
+            padding: 40px; 
+            border-radius: 20px; 
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1); 
+            width: 90%; max-width: 400px; 
+            text-align: center; 
+            animation: slideUp 0.8s ease-out;
+            border: 1px solid rgba(0,123,255,0.2);
+        }
+        @keyframes slideUp { from { transform: translateY(50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        .login-box h2 { margin-bottom: 30px; color: var(--accent); font-size: 28px; }
+        .login-toggle { 
+            background: none; border: none; color: var(--text-secondary); 
+            cursor: pointer; margin-top: 20px; padding: 10px; 
+            transition: all 0.3s; font-size: 14px;
+        }
+        .login-toggle:hover { color: var(--accent); }
+        input[type="email"], input[type="password"], input[type="text"] { 
+            width: 100%; padding: 15px; margin: 15px 0; 
+            border: 2px solid #e9ecef; border-radius: 12px; 
+            font-size: 16px; transition: all 0.3s;
+            background: rgba(255,255,255,0.9);
+        }
+        [data-theme="dark"] input[type="email"], [data-theme="dark"] input[type="password"], [data-theme="dark"] input[type="text"] { 
+            background: rgba(0,0,0,0.3); border-color: #555; color: white;
+        }
+        input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,123,255,0.1); }
+        .btn-primary { 
+            width: 100%; padding: 15px; margin: 20px 0 10px; 
+            background: linear-gradient(135deg, var(--accent), #0056b3); 
+            color: white; border: none; border-radius: 12px; 
+            font-size: 16px; font-weight: bold; cursor: pointer; 
+            transition: all 0.3s; box-shadow: 0 4px 15px rgba(0,123,255,0.3);
+        }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,123,255,0.4); }
+        .error { color: #dc3545; margin: 10px 0; font-size: 14px; }
+        header { position: fixed; top: 0; left: 0; right: 0; height: 60px; background: var(--bg-secondary);
+             display: flex; align-items: center; justify-content: space-between; padding: 0 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); z-index: 100; }
+        .logo { font-size: 24px; font-weight: bold; color: var(--accent); }
+        .theme-toggle, .menu-toggle { background: none; border: none; font-size: 20px; cursor: pointer; color: var(--text-primary); }
+        .main { margin-top: 60px; display: flex; min-height: calc(100vh - 60px); }
+        .sidebar { width: var(--sidebar-width); background: var(--bg-secondary); box-shadow: 2px 0 10px rgba(0,0,0,0.1); transition: transform 0.3s; position: fixed; height: calc(100vh - 60px); overflow-y: auto; z-index: 99; }
+        .sidebar.collapsed { transform: translateX(-100%); }
+        .nav-item { padding: 15px 20px; cursor: pointer; border-left: 3px solid transparent; transition: all 0.3s; display: flex; align-items: center; gap: 10px; }
+        .nav-item:hover, .nav-item.active { background: var(--accent); color: white; border-left-color: white; }
+        .content { flex: 1; margin-left: var(--sidebar-width); padding: 20px; transition: margin-left 0.3s; overflow-y: auto; }
+        .content.sidebar-collapsed { margin-left: 0; }
+        .card { background: var(--bg-secondary); border-radius: 10px; padding: 20px; margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #eee; }
+        [data-theme="dark"] th, [data-theme="dark"] td { border-bottom-color: #444; }
+        button:not(.btn-primary):not(.theme-toggle):not(.menu-toggle) { background: var(--accent); color: white; border: none; padding: 8px 16px; border-radius: 5px; cursor: pointer; transition: background 0.3s; margin: 0 5px; }
+        button:not(.btn-primary):not(.theme-toggle):not(.menu-toggle):hover { background: #0056b3; }
+        .modal { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 200; }
+        .modal-content { background: var(--bg-secondary); padding: 30px; border-radius: 10px; width: 90%; max-width: 500px; max-height: 90vh; overflow-y: auto; }
+        input:not([type="email"]):not([type="password"]):not([type="text"]), select { width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #ddd; border-radius: 5px; }
+        [data-theme="dark"] input:not([type="email"]):not([type="password"]):not([type="text"]), [data-theme="dark"] select { background: #444; color: white; border-color: #666; }
+        .pagination { display: flex; gap: 10px; justify-content: center; margin: 20px 0; flex-wrap: wrap; }
+        .slide { display: none; }
+        .slide.active { display: block; animation: slideIn 0.5s; }
+        @keyframes slideIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+        .chart-container { height: 300px; }
+        @media (max-width: 768px) { 
+            .sidebar { transform: translateX(-100%); } 
+            .content { margin-left: 0; } 
+            .sidebar.mobile-open { transform: translateX(0); }
+            .login-box { padding: 30px 20px; margin: 20px; }
+        }
+    </style>
+</head>
+<body data-theme="light">
+
+    <div id="loginContainer" class="login-container">
+        <div class="login-box">
+            <h2 id="authTitle">Welcome - Login</h2>
+            <form id="authForm">
+                <input type="email" id="email" placeholder="Enter your email" required>
+                <input type="password" id="password" placeholder="Enter your password" required>
+                <input type="text" id="username" placeholder="Create username" style="display:none;">
+                <button type="submit" class="btn-primary">Login / Register</button>
+            </form>
+            <p id="authError" class="error" style="display:none;"></p>
+            <button id="toggleAuth" class="login-toggle" type="button">Need an account? Register here</button>
+        </div>
+    </div>
+    <header id="header" class="hidden">
+        <button class="menu-toggle" onclick="toggleSidebar()">☰</button>
+        <div class="logo">Admin Pro Dashboard</div>
+        <div>
+                   <button class="theme-toggle" onclick="toggleTheme()" title="Toggle Dark/Light">🌙</button>
+        </div>
+    </header>
+
+    <div class="main" id="main" style="display:none;">
+        <nav class="sidebar" id="sidebar">
+            <div class="nav-item active" onclick="showPage('dashboard')">
+                <span>📊</span> Dashboard Overview
+            </div>
+            <div class="nav-item" onclick="showPage('crud')">
+                <span>📋</span> CRUD Operations
+            </div>
+            <div class="nav-item" onclick="showPage('charts')">
+                <span>📈</span> Analytics Charts
+            </div>
+            <div class="nav-item" onclick="showPage('slides')">
+                <span>📱</span> Dynamic Slides
+            </div>
+            <div class="nav-item" onclick="showPage('settings')">
+                <span>⚙️</span> Settings
+            </div>
+            <div class="nav-item" onclick="logout()">
+                <span>🚪</span> Logout
+            </div>
+        </nav>
+        <main class="content" id="content">
+            <div id="dashboard" class="page">
+                <div class="card">
+                    <h1>Dashboard Overview</h1>
+                    <div class="grid">
+                        <div class="card">
+                            <h3>Total Users</h3>
+                            <h2 id="totalUsers">0</h2>
+                        </div>
+                        <div class="card">
+                            <h3>Revenue</h3>
+                            <h2 id="revenue">$12,450</h2>
+                        </div>
+                        <div class="card">
+                            <h3>Orders</h3>
+                            <h2 id="orders">245</h2>
+                        </div>
+                        <div class="card">
+                            <h3>Growth %</h3>
+                            <h2 id="growth">+15.2%</h2>
+                        </div>
+                    </div>
+                    <button onclick="updateDashboard()" class="btn-primary" style="width:auto; display:inline-block;">🔄 Update Dashboard Values</button>
+                </div>
+            </div>
+            <div id="crud" class="page hidden">
+                <div class="card">
+                    <h1>Advanced CRUD Panel</h1>
+                    <div style="margin-bottom:20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;">
+                         <input type="text" id="queryInput" placeholder="Search by name, email or status..." oninput="filterData()" style="padding:10px; width:300px; border:1px solid #ddd; border-radius:5px;">
+                        <button onclick="openModal('add')" class="btn-primary" style="width:auto;">➕ Create New</button>
+                    </div>
+                    <table id="dataTable">
+                        <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Status</th><th>Actions</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                    <div class="pagination" id="pagination"></div>
+                </div>
+            </div>
+            <div id="charts" class="page hidden">
+                <div class="card">
+                    <h1>Interactive Charts</h1>
+                    <canvas id="myChart" class="chart-container"></canvas>
+                </div>
+            </div>
+            <div id="slides" class="page hidden">
+                <div class="card">
+                    <h1>Dynamic Content Slides</h1>
+                    <button onclick="prevSlide()" class="btn-primary" style="width:auto;">⬅️ Previous</button>
+                    <button onclick="nextSlide()" class="btn-primary" style="width:auto;">➡️ Next Slide</button>
+                    <div id="slideContainer" style="margin-top:20px;">
+                        <div class="slide active"><h3>📋 Slide 1: Project Overview</h3><p>Advanced dashboard with full CRUD, validation, dark mode, responsive design.</p></div>
+                        <div class="slide"><h3>📊 Slide 2: Analytics</h3><p>Real-time charts and dynamic value updates with JS simulation.</p></div>
+                        <div class="slide"><h3>⚙️ Slide 3: Settings</h3><p>Theme toggle, sidebar collapse, mobile responsive layout.</p></div>
+                        <div class="slide"><h3>🔒 Slide 4: Security</h3><p>Advanced login/register with email/password validation and local persistence.</p></div>
+                        <div class="slide"><h3>🚀 Slide 5: Advanced Features</h3><p>Search, pagination, modals, animations - production ready!</p></div>
+                    </div>
+                </div>
+            </div>
+            <div id="settings" class="page hidden">
+                <div class="card">
+                    <h1>Project Settings</h1>
+                    <p>Items per page: <input type="number" id="itemsPerPage" value="5" min="1" max="20" onchange="itemsPerPage=this.value; renderTable();"></p>
+                    <p>Theme: <button onclick="toggleTheme()">Toggle Dark/Light</button></p>
+                    <p>Total Registered Users: <strong id="regUsers">0</strong></p>
+                </div>
+            </div>
+        </main>
+    </div>
+    <div id="crudModal" class="modal hidden">
+        <div class="modal-content">
+            <h2 id="modalTitle">Add New Record</h2>
+            <form id="crudForm">
+                <input type="hidden" id="editId">
+                <input type="text" id="itemName" placeholder="Full Name" required>
+                <input type="email" id="itemEmail" placeholder="Email Address" required>
+                <select id="itemStatus">
+                    <option value="Active">Active</option>
+                    <option value="Inactive">Inactive</option>
+                    <option value="Pending">Pending</option>
+                </select>
+                <button type="submit" class="btn-primary">💾 Save Changes</button>
+                <button type="button" onclick="closeModal()" style="background:#6c757d;">❌ Cancel</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        let data = JSON.parse(localStorage.getItem('crudData')) || [
+            {id: 1, name: 'Muthukumar', email: 'muthu@gmail.com', status: 'Active'},
+            {id: 2, name: 'kanish', email: 'kanish@gmail.com', status: 'Active'},
+            {id: 3, name: 'Ram', email: 'ram@gmail.com', status: 'Pending'},
+            {id: 4, name: 'Arun', email: 'arun@gmail.com', status:'Inactive'}
+        ];
+        let users = JSON.parse(localStorage.getItem('users')) || [];
+        let currentPage = 1, itemsPerPage = 5;
+        let currentSlide = 0;
+        const loginContainer = document.getElementById('loginContainer');
+        const authForm = document.getElementById('authForm');
+        const authTitle = document.getElementById('authTitle');
+        const toggleAuthBtn = document.getElementById('toggleAuth');
+        const authError = document.getElementById('authError');
+        let isLoginMode = true;
+
+        toggleAuthBtn.onclick = () => {
+            isLoginMode = !isLoginMode;
+            authTitle.textContent = isLoginMode ? 'Welcome - Login' : 'Create Account - Register';
+            document.getElementById('username').style.display = isLoginMode ? 'none' : 'block';
+            toggleAuthBtn.textContent = isLoginMode ? 'Need an account? Register here' : 'Already registered? Login here';
+            authError.style.display = 'none';
+            authForm.reset();
+        };
+
+        authForm.onsubmit = (e) => {
+            e.preventDefault();
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value;
+            const username = document.getElementById('username').value.trim();
+            if (!email || !password) {
+                showError('Email and password are required!');
+                return;
+            }
+            if (password.length < 6) {
+                showError('Password must be at least 6 characters!');
+                return;
+            }
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                showError('Please enter a valid email address!');
+                return;
+            }
+            if (!isLoginMode && (!username || username.length < 3)) {
+                showError('Username must be at least 3 characters!');
+                return;
+            }
+
+            if (isLoginMode) {
+                const user = users.find(u => u.email === email && u.password === password);
+                if (user) {
+                    showApp();
+                } else {
+                    showError('Invalid email or password!');
+                }
+            } else {
+                if (users.find(u => u.email === email)) {
+                    showError('Email already registered!');
+                    return;
+                }
+                users.push({username, email, password});
+                localStorage.setItem('users', JSON.stringify(users));
+                showError('Registration successful! You can now login.', true);
+                toggleAuthBtn.click(); 
+            }
+        };
+
+        function showError(msg, success = false) {
+            authError.textContent = msg;
+            authError.style.display = 'block';
+            authError.style.color = success ? 'green' : '#dc3545';
+        }
+
+        function showApp() {
+            loginContainer.style.display = 'none';
+            document.getElementById('header').classList.remove('hidden');
+            document.getElementById('main').style.display = 'flex';
+            updateDashboardStats();
+            renderTable();
+            document.getElementById('regUsers').textContent = users.length;
+        }
+        function showPage(page) {
+            document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
+            document.getElementById(page).classList.remove('hidden');
+            document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+            event.target.closest('.nav-item').classList.add('active');
+            if (page === 'crud') renderTable();
+            if (page === 'charts') initChart();
+            if (page === 'dashboard') updateDashboardStats();
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const content = document.querySelector('.content');
+            sidebar.classList.toggle('collapsed');
+            content.classList.toggle('sidebar-collapsed');
+        }
+
+        function toggleTheme() {
+            const current = document.body.dataset.theme;
+            document.body.dataset.theme = current === 'dark' ? 'light' : 'dark';
+        }
+        function updateDashboard() {
+            document.getElementById('revenue').textContent = '$' + (Math.floor(Math.random() * 15000) + 5000).toLocaleString();
+            document.getElementById('orders').textContent = Math.floor(Math.random() * 400) + 100;
+            document.getElementById('growth').textContent = (Math.random() * 25 - 5).toFixed(1) + '%';
+            document.getElementById('totalUsers').textContent = users.length + Math.floor(Math.random() * 50);
+        }
+
+        function updateDashboardStats() {
+            document.getElementById('totalUsers').textContent = users.length;
+            document.getElementById('regUsers').textContent = users.length;
+        }
+        function openModal(mode, id = null) {
+            const modal = document.getElementById('crudModal');
+            document.getElementById('modalTitle').textContent = mode === 'add' ? '➕ Add New Record' : '✏️ Edit Record';
+            document.getElementById('crudForm').reset();
+            document.getElementById('editId').value = id || '';
+            if (id) {
+                const item = data.find(d => d.id === parseInt(id));
+                document.getElementById('itemName').value = item.name;
+                document.getElementById('itemEmail').value = item.email;
+                document.getElementById('itemStatus').value = item.status;
+            }
+            modal.classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('crudModal').classList.add('hidden');
+        }
+
+        document.getElementById('crudForm').onsubmit = (e) => {
+            e.preventDefault();
+            const id = document.getElementById('editId').value;
+            const name = document.getElementById('itemName').value.trim();
+            const email = document.getElementById('itemEmail').value.trim();
+            const status = document.getElementById('itemStatus').value;
+
+            if (!name || !email) return alert('Name and email required!');
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return alert('Valid email required!');
+
+            if (id) {
+                data = data.map(d => d.id === parseInt(id) ? {id: parseInt(id), name, email, status} : d);
+            } else {
+                const newId = data.length ? Math.max(...data.map(d => d.id)) + 1 : 1;
+                data.push({id: newId, name, email, status: 'Active'});
+            }
+            localStorage.setItem('crudData', JSON.stringify(data));
+            closeModal();
+            renderTable();
+        };
+
+        function deleteItem(id) {
+            if (confirm('Delete this record permanently?')) {
+                data = data.filter(d => d.id !== parseInt(id));
+                localStorage.setItem('crudData', JSON.stringify(data));
+                renderTable();
+            }
+        }
+
+        function renderTable() {
+            const query = document.getElementById('queryInput').value.toLowerCase();
+            const filtered = data.filter(d => 
+                d.name.toLowerCase().includes(query) || 
+                d.email.toLowerCase().includes(query) ||
+                d.status.toLowerCase().includes(query)
+            );
+            const start = (currentPage - 1) * itemsPerPage;
+            const paginated = filtered.slice(start, start + parseInt(itemsPerPage));
+            
+            document.querySelector('#dataTable tbody').innerHTML = paginated.map(item => `
+                <tr>
+                    <td>${item.id}</td>
+                    <td>${item.name}</td>
+                    <td>${item.email}</td>
+                    <td><span style="padding:4px 8px; border-radius:4px; background:${item.status==='Active'?'#d4edda':'#f8d7da'}; color:${item.status==='Active'?'#155724':'#721c24'}">${item.status}</span></td>
+                    <td>
+                        <button onclick="openModal('edit', ${item.id})">✏️ Edit</button>
+                        <button onclick="deleteItem(${item.id})" style="background:#dc3545;">🗑️ Delete</button>
+                    </td>
+                </tr>
+            `).join('');
+            const totalPages = Math.ceil(filtered.length / itemsPerPage);
+            document.getElementById('pagination').innerHTML = `
+                <button onclick="currentPage=1;renderTable();" ${currentPage===1?'disabled':''}>⏮️ First</button>
+                <button onclick="currentPage=Math.max(1,currentPage-1);renderTable();" ${currentPage===1?'disabled':''}>⬅️ Prev</button>
+                ${Array.from({length: Math.min(5, totalPages)}, (_, i) => {
+                    const pageNum = Math.max(1, Math.min(totalPages, currentPage - 2 + i));
+                    return `<button onclick="currentPage=${pageNum};renderTable();" ${pageNum===currentPage?'style="background:#007bff;"':''}>${pageNum}</button>`;
+                }).join('')}
+                <button onclick="currentPage=totalPages;renderTable();" ${currentPage===totalPages?'disabled':''}>Next ➡️</button>
+                <button onclick="currentPage=${totalPages};renderTable();" ${currentPage===totalPages?'disabled':''}>Last ⏭️</button>
+                <span>Showing ${start+1}-${Math.min(start+parseInt(itemsPerPage), filtered.length)} of ${filtered.length}</span>
+            `;
+        }
+
+        function filterData() {
+            if (!document.getElementById('crud').classList.contains('hidden')) {
+                currentPage = 1;
+                renderTable();
+            }
+        }
+        function initChart() {
+            const ctx = document.getElementById('myChart')?.getContext('2d');
+            if (ctx) {
+                new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+                        datasets: [{
+                            label: 'Monthly Revenue',
+                            data: [12000, 19000, 3000, 5000, 20000, 15000],
+                            backgroundColor: 'rgba(0, 123, 255, 0.6)',
+                            borderColor: 'rgba(0, 123, 255, 1)',
+                            borderWidth: 2
+                        }]
+                    },
+                    options: { responsive: true, scales: { y: { beginAtZero: true } } }
+                });
+            }
+        }
+        function nextSlide() {
+            const slides = document.querySelectorAll('#slideContainer .slide');
+            slides[currentSlide].classList.remove('active');
+            currentSlide = (currentSlide + 1) % slides.length;
+            slides[currentSlide].classList.add('active');
+        }
+        function prevSlide() {
+            const slides = document.querySelectorAll('#slideContainer .slide');
+            slides[currentSlide].classList.remove('active');
+            currentSlide = (currentSlide + currentSlide - 1 + slides.length) % slides.length;
+            slides[currentSlide].classList.add('active');
+        }
+
+    
+        function logout() {
+            loginContainer.style.display = 'flex';
+            document.getElementById('header').classList.add('hidden');
+            document.getElementById('main').style.display = 'none';
+            authForm.reset();
+            authError.style.display = 'none';
+            isLoginMode = true;
+            toggleAuthBtn.click();
+            currentPage = 1;
+        }
+
+        document.getElementById('globalSearch').oninput = filterData;
+        window.onresize = () => {
+            if (window.innerWidth > 768) document.getElementById('sidebar').classList.remove('collapsed', 'mobile-open');
+        };
+    </script>
+</body>
+</html>
